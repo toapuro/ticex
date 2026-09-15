@@ -1,16 +1,12 @@
 package moffy.ticex.client.render;
 
-import moffy.ticex.client.providers.renderer.QuadContextRenderer;
+import moffy.ticex.client.providers.ShaderProvider;
 import moffy.ticex.client.providers.context.ItemRenderContext;
 import moffy.ticex.client.providers.context.RenderContext;
-import moffy.ticex.client.providers.context.tool.RenderQuadContext;
-import moffy.ticex.client.providers.ShaderProvider;
-import moffy.ticex.client.shaders.ShaderToolQuad;
-import moffy.ticex.client.shaders.TicEXRenderTasks;
-import moffy.ticex.client.shaders.TicEXRenderTasks.InstantRenderTask;
-import moffy.ticex.client.shaders.TicEXRenderTasks.NakedRenderTask;
-import moffy.ticex.client.shaders.TicEXRenderTasks.RenderBatchTask;
-import moffy.ticex.client.shaders.TicEXRenderTasks.RenderTask;
+import moffy.ticex.client.providers.context.tool.QuadRenderContext;
+import moffy.ticex.client.providers.renderer.DefaultQuadRenderer;
+import moffy.ticex.client.shaders.RenderTask;
+import moffy.ticex.client.shaders.ShaderBakedQuad;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.item.ItemColors;
 import net.minecraft.client.renderer.RenderType;
@@ -21,24 +17,19 @@ import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
-import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.List;
 
 public class ToolRenders {
-    public static List<RenderTask> prepareRenderTasks(
+    public static List<QuadRenderContext> createQuadContexts(
             RenderType renderType,
             List<BakedQuad> pQuads,
-            ItemRenderContext itemRenderContext,
-            @Nullable ToolStack tool,
-            List<ShaderProvider.Tool> seenList
+            ItemRenderContext itemRenderContext
     ) {
-        List<RenderTask> renderTasks = new ArrayList<>();
         ItemColors itemColors = Minecraft.getInstance().getItemColors();
 
         ItemStack pItemStack = itemRenderContext.itemStack();
 
-        List<RenderQuadContext> renderContexts = new ArrayList<>();
+        List<QuadRenderContext> renderContexts = new ArrayList<>();
 
         // prepare contexts
         for (BakedQuad bakedQuad : pQuads) {
@@ -60,7 +51,7 @@ public class ToolRenders {
                     itemRenderContext.combinedLight(),
                     itemRenderContext.combinedOverlay()
             );
-            RenderQuadContext context = new RenderQuadContext(
+            QuadRenderContext context = new QuadRenderContext(
                     itemRenderContext.itemStack(),
                     renderType,
                     renderContext,
@@ -70,184 +61,72 @@ public class ToolRenders {
             renderContexts.add(context);
         }
 
-        // add render batch task
-        List<ToolRenderBatch> renderBatches = processRenderBatches(itemRenderContext, renderContexts, tool, seenList);
-
-        for (ToolRenderBatch renderBatch : renderBatches) {
-            if (renderBatch.shaderProvider == null) {
-                renderTasks.add(new TicEXRenderTasks.NakedBatchTask(renderBatch, itemRenderContext, renderType));
-            } else {
-                renderTasks.add(new RenderBatchTask(renderBatch, itemRenderContext));
-            }
-        }
-
-        return renderTasks;
+        return renderContexts;
     }
 
-    public static List<ToolRenderBatch> processRenderBatches(ItemRenderContext itemRenderContext, List<RenderQuadContext> contexts, @Nullable ToolStack toolStack, List<ShaderProvider.Tool> seenList) {
+    public static List<ShaderRenderSequence> buildRenderSequences(List<QuadRenderContext> contexts, @Nullable ToolStack toolStack) {
 
-        EnumMap<RenderPhase, ShaderRenderTasksMap> phaseTasksMap = new EnumMap<>(RenderPhase.class);
+        List<ShaderRenderSequence> sequences = new ArrayList<>();
 
-        for (RenderQuadContext context : contexts) {
+        ShaderRenderSequence sequence = null;
+        for (QuadRenderContext context : contexts) {
             BakedQuad quad = context.quad();
+            ShaderProvider.Item shaderProvider = quad instanceof ShaderBakedQuad shaderToolQuad ? shaderToolQuad.getShaderProvider() : null;
 
-            ShaderProvider.Tool shaderProvider;
-            if (quad instanceof ShaderToolQuad shaderToolQuad) {
-                shaderProvider = shaderToolQuad.getShaderProvider();
-            } else {
-                shaderProvider = null;
+            if (sequence == null || sequence.shaderProvider != shaderProvider) {
+                sequence = new ShaderRenderSequence(shaderProvider, new ArrayList<>());
+                sequences.add(sequence);
             }
 
-            List<RenderTask> renderTasks = new ArrayList<>(
-                    getMaterialQuadRenderTasks(context, itemRenderContext, seenList)
-            );
+            RenderTask materialRenderTask = buildMaterialRenderTask(context);
+            sequence.renderTasks.add(materialRenderTask);
 
             if (toolStack != null && context.itemStack().getItem() instanceof IModifiable) {
-                renderTasks.addAll(getModifierQuadRenderTasks(context, toolStack, seenList));
-            }
-
-            for (RenderTask renderTask : renderTasks) {
-                RenderPhase phase = renderTask.getPhase();
-
-                // phaseTasksMap[phase][shaderProvider].add(renderTask)
-                phaseTasksMap
-                        .computeIfAbsent(phase, renderPhase -> new ShaderRenderTasksMap())
-                        .computeIfAbsent(shaderProvider, sp -> new ArrayList<>())
-                        .add(renderTask);
+                RenderTask modifierRenderTask = buildModifierRenderTask(context);
+                if(modifierRenderTask != null) {
+                    sequence.renderTasks.add(modifierRenderTask);
+                }
             }
         }
 
-        List<ToolRenderBatch> batches = new ArrayList<>();
-
-        for (RenderPhase renderPhase : phaseTasksMap.keySet()) {
-            ShaderRenderTasksMap shaderRenderTasksMap = phaseTasksMap.get(renderPhase);
-
-            shaderRenderTasksMap.forEach((shaderProvider, renderTasks) -> {
-                ToolRenderBatch renderBatch = new ToolRenderBatch(
-                        shaderProvider,
-                        renderPhase,
-                        renderTasks
-                );
-
-                batches.add(renderBatch);
-            });
-        }
-
-        return batches;
+        return sequences;
     }
 
-    public static List<RenderTask> getMaterialQuadRenderTasks(RenderQuadContext context, ItemRenderContext itemRenderContext, List<ShaderProvider.Tool> seenList) {
-        List<RenderTask> renderTasks = new ArrayList<>();
+    public static RenderTask buildMaterialRenderTask(QuadRenderContext context) {
         BakedQuad bakedQuad = context.quad();
 
-        if (!(bakedQuad instanceof ShaderToolQuad.Material shaderToolQuad)) {
-            return List.of(new NakedRenderTask(
-                    RenderPhase.OVERLAY_NORMAL,
-                    context,
-                    QuadContextRenderer.RENDERER
-            ));
+        if (!(bakedQuad instanceof ShaderBakedQuad shaderBakedQuad)) {
+            return RenderTask.createQuadTask(context, DefaultQuadRenderer.RENDERER);
         }
 
-        ShaderProvider.Tool provider = shaderToolQuad.getShaderProvider();
+        ShaderProvider.Item provider = shaderBakedQuad.getShaderProvider();
 
         if (provider == null) {
-            return List.of(new NakedRenderTask(
-                    RenderPhase.OVERLAY_NORMAL,
-                    context,
-                    QuadContextRenderer.RENDERER
-            ));
+            return RenderTask.createQuadTask(context, DefaultQuadRenderer.RENDERER);
         }
 
-        if (!seenList.contains(provider)) {
-            renderTasks.add(new InstantRenderTask(
-                    RenderPhase.UNDERLAY,
-                    () -> {
-                        provider.preRenderMaterial(itemRenderContext, shaderToolQuad.getMaterialId());
-                        provider.renderUnderlay(context, QuadContextRenderer.RENDERER);
-                    }
-            ));
-            seenList.add(provider);
-        }
-
-        //overlay
-        renderTasks.add(new InstantRenderTask(
-                RenderPhase.OVERLAY_MATERIAL,
-                () -> {
-                    provider.preRenderMaterial(itemRenderContext, shaderToolQuad.getMaterialId());
-                    provider.renderOverlay(context, QuadContextRenderer.RENDERER);
-                }
-        ));
-
-        return renderTasks;
+        // overlay
+        return RenderTask.createTask(() -> provider.render(context, DefaultQuadRenderer.RENDERER));
     }
 
-    public static List<RenderTask> getModifierQuadRenderTasks(RenderQuadContext context, ToolStack tool, List<ShaderProvider.Tool> seenList) {
-        List<RenderTask> renderTasks = new ArrayList<>();
+    @Nullable
+    public static RenderTask buildModifierRenderTask(QuadRenderContext context) {
         BakedQuad bakedQuad = context.quad();
 
-        if (!(bakedQuad instanceof ShaderToolQuad.Modifier shaderToolQuad)) {
-            return List.of();
+        if (!(bakedQuad instanceof ShaderBakedQuad shaderBakedQad)) {
+            return null;
         }
 
-        ShaderProvider.Tool provider = shaderToolQuad.getShaderProvider();
+        ShaderProvider.Item provider = shaderBakedQad.getShaderProvider();
 
         if (provider == null) {
-            //normal modifier
-            return List.of(new NakedRenderTask(
-                    RenderPhase.OVERLAY_NORMAL,
-                    context,
-                    QuadContextRenderer.RENDERER
-            ));
+            // normal modifier
+            return RenderTask.createQuadTask(context, DefaultQuadRenderer.RENDERER);
         }
 
-        if (!seenList.contains(provider)) {
-            renderTasks.add(new InstantRenderTask(
-                    RenderPhase.UNDERLAY,
-                    () -> {
-                        provider.preRenderModifier(tool, shaderToolQuad.getModifierId());
-                        provider.renderUnderlay(context, QuadContextRenderer.RENDERER);
-                    }
-            ));
-            seenList.add(provider);
-        }
-
-        //overlay
-        renderTasks.add(new InstantRenderTask(
-                RenderPhase.OVERLAY_MODIFIER,
-                () -> {
-                    provider.preRenderModifier(tool, shaderToolQuad.getModifierId());
-                    provider.renderOverlay(context, QuadContextRenderer.RENDERER);
-                }
-        ));
-
-        return renderTasks;
+        // overlay
+        return RenderTask.createTask(() -> provider.render(context, DefaultQuadRenderer.RENDERER));
     }
 
-    public enum RenderPhase {
-        UNDERLAY(0),
-        OVERLAY_MATERIAL(2),
-        OVERLAY_NORMAL(3),
-        OVERLAY_MODIFIER(4);
-
-        private final int index;
-
-        RenderPhase(int index) {
-            this.index = index;
-        }
-
-        public int getIndex() {
-            return index;
-        }
-    }
-
-    public static final class ShaderRenderTasksMap extends HashMap<ShaderProvider.Tool, List<RenderTask>> {
-    }
-
-    public record ToolRenderBatch(
-            @Nullable ShaderProvider.Tool shaderProvider,
-            RenderPhase renderPhase,
-            List<RenderTask> renderTasks
-    ) {
-
-    }
+    public record ShaderRenderSequence(ShaderProvider.Item shaderProvider, List<RenderTask> renderTasks) {}
 }

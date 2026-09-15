@@ -5,9 +5,9 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import moffy.ticex.TicEXConfig;
+import moffy.ticex.client.CustomTinkerRenders;
 import moffy.ticex.client.providers.ShaderProvider;
 import moffy.ticex.client.shaders.TintedShaderArmorTexture;
-import moffy.ticex.client.CustomTinkerRenders;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.resources.model.Material;
 import net.minecraft.resources.ResourceLocation;
@@ -48,8 +48,7 @@ public abstract class TrimArmorTextureSupplierMixin {
                 TintedShaderArmorTexture tintedShaderArmorTexture = new TintedShaderArmorTexture(
                         textureMaterial,
                         -1,
-                        shaderProvider,
-                        materialVariantId
+                        shaderProvider
                 );
                 tintedShaderArmorTexture.setPersistentData(ToolStack.from(stack).getPersistentData());
                 return tintedShaderArmorTexture;

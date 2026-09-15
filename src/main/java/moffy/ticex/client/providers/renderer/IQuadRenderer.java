@@ -3,9 +3,18 @@ package moffy.ticex.client.providers.renderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import moffy.ticex.client.providers.context.RenderContext;
+import moffy.ticex.client.providers.context.tool.QuadRenderContext;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 
-public interface IQuadContextRenderer {
+public interface IQuadRenderer {
+    default void render(QuadRenderContext quadRenderContext) {
+        this.render(
+                quadRenderContext.renderContext(),
+                quadRenderContext.quad(),
+                quadRenderContext.getOriginalBuffer()
+        );
+    }
+
     default void render(RenderContext context, BakedQuad bakedQuad, VertexConsumer vertexConsumer) {
         this.renderQuad(
                 bakedQuad,

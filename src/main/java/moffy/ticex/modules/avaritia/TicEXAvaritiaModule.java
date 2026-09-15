@@ -2,21 +2,17 @@ package moffy.ticex.modules.avaritia;
 
 import moffy.addonapi.AddonModule;
 import moffy.ticex.TicEX;
-import moffy.ticex.client.modules.avaritia.TranscendentalArmorModelProvider;
-import moffy.ticex.client.modules.avaritia.TicEXCosmicShaderProvider;
-import moffy.ticex.client.lib.PartPredicate;
-import moffy.ticex.client.modules.ticex.ItemArrowRenderer;
 import moffy.ticex.client.CustomTinkerRenders;
+import moffy.ticex.client.lib.PartPredicate;
+import moffy.ticex.client.modules.avaritia.TicEXCosmicShaderProvider;
+import moffy.ticex.client.modules.avaritia.TranscendentalArmorModelProvider;
+import moffy.ticex.client.modules.ticex.ItemArrowRenderer;
 import moffy.ticex.entity.avaritia.EndestShotProjectile;
 import moffy.ticex.event.TicEXAvaritiaEvent;
 import moffy.ticex.item.cores.ItemReconstCore;
 import moffy.ticex.lib.utils.TicEXFluidUtils;
 import moffy.ticex.modifier.*;
-import moffy.ticex.registry.TicEXRegistry;
-import moffy.ticex.registry.TicEXEntities;
-import moffy.ticex.registry.TicEXFluids;
-import moffy.ticex.registry.TicEXItems;
-import moffy.ticex.registry.TicEXModifiers;
+import moffy.ticex.registry.*;
 import net.minecraft.client.renderer.entity.EntityRenderers;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
@@ -89,6 +85,7 @@ public class TicEXAvaritiaModule implements AddonModule {
                 .commonTag()
                 .flowing();
 
+        //noinspection deprecation
         TicEXEntities.ENDESTSHOT_PROJECTILE = TicEXRegistry.ENTITIES.register("endestshot", () ->
                 EntityType.Builder.<EndestShotProjectile>of(EndestShotProjectile::new, MobCategory.MISC)
                         .sized(0.5f, 0.5f)
@@ -120,7 +117,7 @@ public class TicEXAvaritiaModule implements AddonModule {
         IEventBus bus = context.getModEventBus();
 
         TicEXCosmicShaderProvider.init(bus);
-        CustomTinkerRenders.TOOL_SHADERS.addShader(new PartPredicate.Material(infinityMaterials::contains), new TicEXCosmicShaderProvider.Material());
+        CustomTinkerRenders.TOOL_SHADERS.addShader(new PartPredicate.Material(infinityMaterials::contains), new TicEXCosmicShaderProvider.Item());
         CustomTinkerRenders.ARMOR_SHADERS.addShader(new PartPredicate.Material(infinityMaterials::contains), new TicEXCosmicShaderProvider.Armor());
         CustomTinkerRenders.GENERIC_SHADERS.addShader(new PartPredicate.Material(infinityMaterials::contains), new TicEXCosmicShaderProvider.Generic());
         CustomTinkerRenders.EXTRA_ARMOR_MODELS.addModel(TicEXModifiers.TRANSCENDENTAL_MODIFIER.getId(), TranscendentalArmorModelProvider::new);

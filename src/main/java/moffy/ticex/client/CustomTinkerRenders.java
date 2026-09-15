@@ -4,7 +4,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import moffy.ticex.TicEXConfig;
 import moffy.ticex.client.models.TinkerModelMap;
 import moffy.ticex.client.providers.ShaderProvider;
-import moffy.ticex.client.shaders.TicEXRenderTasks.RenderTask;
+import moffy.ticex.client.providers.context.ItemRenderContext;
+import moffy.ticex.client.render.ToolRenders.ShaderRenderSequence;
+import moffy.ticex.client.shaders.RenderTask;
 import moffy.ticex.client.shaders.TinkerShaderMap;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
@@ -12,7 +14,6 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.client.ForgeHooksClient;
 import slimeknights.tconstruct.library.materials.definition.MaterialVariant;
@@ -36,12 +37,12 @@ public class CustomTinkerRenders {
 
 
     public static boolean shouldRenderWithShader(ItemStack stack) {
-        return !stack.isEmpty() && TicEXConfig.USE_SHADER.get() &&
-                !CustomTinkerRenders.CUSTOM_MODELS.containsKey(stack.getItem());
+        return !stack.isEmpty() && stack.getItem() instanceof IModifiable &&
+                TicEXConfig.USE_SHADER.get() && !CustomTinkerRenders.CUSTOM_MODELS.containsKey(stack.getItem());
     }
 
-    public static Map<MaterialVariantId, ShaderProvider.Tool> collectShadersForMaterials(ItemStack itemStack) {
-        Map<MaterialVariantId, ShaderProvider.Tool> shaderProviders = new HashMap<>();
+    public static Map<MaterialVariantId, ShaderProvider.Item> collectShadersForMaterials(ItemStack itemStack) {
+        Map<MaterialVariantId, ShaderProvider.Item> shaderProviders = new HashMap<>();
 
         Item item = itemStack.getItem();
         if (item instanceof IModifiable) {
@@ -51,12 +52,12 @@ public class CustomTinkerRenders {
             }
 
             for (MaterialVariant material : tool.getMaterials()) {
-                ShaderProvider.Tool provider = CustomTinkerRenders.TOOL_SHADERS.getShaderProvider(material.getId());
+                ShaderProvider.Item provider = CustomTinkerRenders.TOOL_SHADERS.getShaderProvider(material.getId());
                 if (provider != null) shaderProviders.put(material.getId(), provider);
             }
         } else if (item instanceof IToolPart toolPart) {
             MaterialVariantId material = toolPart.getMaterial(itemStack);
-            ShaderProvider.Tool provider = CustomTinkerRenders.TOOL_SHADERS.getShaderProvider(material);
+            ShaderProvider.Item provider = CustomTinkerRenders.TOOL_SHADERS.getShaderProvider(material);
             if (provider == null) {
                 return Collections.emptyMap();
             }
@@ -68,8 +69,8 @@ public class CustomTinkerRenders {
         return shaderProviders;
     }
 
-    public static Map<ModifierId, ShaderProvider.Tool> collectShadersForModifiers(ItemStack itemStack) {
-        Map<ModifierId, ShaderProvider.Tool> shaderProviders = new HashMap<>();
+    public static Map<ModifierId, ShaderProvider.Item> collectShadersForModifiers(ItemStack itemStack) {
+        Map<ModifierId, ShaderProvider.Item> shaderProviders = new HashMap<>();
 
         Item item = itemStack.getItem();
         if (item instanceof IModifiable) {
@@ -77,7 +78,7 @@ public class CustomTinkerRenders {
 
             for (ModifierEntry modifierEntry : tool.getModifierList()) {
                 ModifierId modifierId = modifierEntry.getId();
-                ShaderProvider.Tool shaderProvider = CustomTinkerRenders.TOOL_SHADERS.getShaderProvider(modifierId);
+                ShaderProvider.Item shaderProvider = CustomTinkerRenders.TOOL_SHADERS.getShaderProvider(modifierId);
                 if (shaderProvider != null) shaderProviders.put(modifierId, shaderProvider);
             }
         }
@@ -86,26 +87,26 @@ public class CustomTinkerRenders {
     }
 
     @SuppressWarnings({"deprecation", "UnstableApiUsage"})
-    public static void renderQuadsTasks(
+    public static void renderItemModel(
             ItemStack pItemStack,
+            ToolStack pToolStack,
             PoseStack pPoseStack,
             BakedModel pModel,
-            ItemDisplayContext pDisplayContext,
+            ItemRenderContext itemRenderContext,
             boolean pLeftHand,
-            RenderTaskProcessor renderTaskProcessor
+            QuadShadingProcessor shadingProcessor
     ) {
-        List<RenderTask> renderQueue = new ArrayList<>();
+        List<ShaderRenderSequence> renderSequences = new ArrayList<>();
 
         pPoseStack.pushPose();
 
         pModel = ForgeHooksClient.handleCameraTransforms(
                 pPoseStack,
                 pModel,
-                pDisplayContext,
+                itemRenderContext.displayContext(),
                 pLeftHand
         );
         pPoseStack.translate(-0.5F, -0.5F, -0.5F);
-
 
         for (BakedModel model : pModel.getRenderPasses(pItemStack, true)) {
             for (RenderType renderType : model.getRenderTypes(pItemStack, true)) {
@@ -113,27 +114,38 @@ public class CustomTinkerRenders {
 
                 for (Direction direction : Direction.values()) {
                     randomSource.setSeed(42L);
-                    renderQueue.addAll(renderTaskProcessor.getRenderTasks(renderType, model.getQuads(null, direction, randomSource)));
+                    renderSequences.addAll(shadingProcessor.processQuads(renderType, model.getQuads(null, direction, randomSource)));
                 }
 
                 randomSource.setSeed(42L);
-                renderQueue.addAll(renderTaskProcessor.getRenderTasks(renderType, model.getQuads(null, null, randomSource)));
+                renderSequences.addAll(shadingProcessor.processQuads(renderType, model.getQuads(null, null, randomSource)));
             }
         }
 
-        renderQueue.sort(
-                Comparator.comparingInt(task -> task.getPhase().getIndex())
-        );
+        List<ShaderRenderSequence> renderBatches = new ArrayList<>();
 
-        for (RenderTask task : renderQueue) {
-            task.applyRenderTask();
+        ShaderRenderSequence batch = null;
+        for (ShaderRenderSequence sequence : renderSequences) {
+            ShaderProvider.Item shaderProvider = sequence.shaderProvider();
+            if (batch == null || shaderProvider != batch.shaderProvider()) {
+                batch = new ShaderRenderSequence(shaderProvider, new ArrayList<>());
+                renderBatches.add(batch);
+            }
+            batch.renderTasks().addAll(sequence.renderTasks());
         }
+
+        renderBatches.forEach(sequence -> {
+            ShaderProvider.Item shaderProvider = sequence.shaderProvider();
+            if(shaderProvider != null) shaderProvider.startRenderBatch(pToolStack, itemRenderContext);
+            sequence.renderTasks().forEach(RenderTask::render);
+            if(shaderProvider != null) shaderProvider.endRenderBatch(pToolStack, itemRenderContext);
+        });
 
         pPoseStack.popPose();
     }
 
     @FunctionalInterface
-    public interface RenderTaskProcessor {
-        List<RenderTask> getRenderTasks(RenderType renderType, List<BakedQuad> quads);
+    public interface QuadShadingProcessor {
+        List<ShaderRenderSequence> processQuads(RenderType renderType, List<BakedQuad> quads);
     }
 }

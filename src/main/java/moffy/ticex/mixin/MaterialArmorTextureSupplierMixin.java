@@ -2,12 +2,10 @@ package moffy.ticex.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Local;
-import com.llamalad7.mixinextras.sugar.Share;
-import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import moffy.ticex.TicEXConfig;
+import moffy.ticex.client.CustomTinkerRenders;
 import moffy.ticex.client.providers.ShaderProvider;
 import moffy.ticex.client.shaders.TintedShaderArmorTexture;
-import moffy.ticex.client.CustomTinkerRenders;
 import net.minecraft.client.resources.model.Material;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceLocation;
@@ -57,19 +55,19 @@ public abstract class MaterialArmorTextureSupplierMixin {
     })
     private static ArmorTexture materialGetterExtension$2(ArmorTexture original,
                                                         @Local(argsOnly = true) ResourceLocation name,
-                                                        @Local MaterialVariantId materialVariantId,
-                                                        @Local(ordinal = 0) int color
+                                                        @Local(name = "material") MaterialVariantId materialVariantId,
+                                                        @Local(name = "color") int color
     ) {
         ShaderProvider.Armor shaderProvider = CustomTinkerRenders.ARMOR_SHADERS.getShaderProvider(materialVariantId);
         if(shaderProvider == null) return original;
 
         Material textureMaterial = new Material(InventoryMenu.BLOCK_ATLAS, ticex$getAtlasLocation(name));
-        return ticex$getArmorTexture(original, textureMaterial, materialVariantId, color, shaderProvider);
+        return ticex$getArmorTexture(original, textureMaterial, color, shaderProvider);
     }
 
     @Inject(method = "lambda$materialGetter$2", at = @At(value = "INVOKE", target = "Ljava/util/Optional;isPresent()Z"), cancellable = true)
     private static void materialGetterExtension$3(ResourceLocation name, String materialStr, CallbackInfoReturnable<ArmorTexture> cir,
-                                                  @Local MaterialVariantId materialId
+                                                  @Local(name = "material") MaterialVariantId materialId
     ) {
         Optional<MaterialRenderInfo> infoOptional = MaterialRenderInfoLoader.INSTANCE.getRenderInfo(materialId);
         if(infoOptional.isEmpty()) {
@@ -82,7 +80,6 @@ public abstract class MaterialArmorTextureSupplierMixin {
                     ticex$getArmorTexture(
                             new TintedArmorTexture(ArmorTextureSupplier.getTexturePath(name), -1),
                             textureMaterial,
-                            materialId,
                             -1,
                             shaderProvider
                     )
@@ -91,9 +88,9 @@ public abstract class MaterialArmorTextureSupplierMixin {
     }
 
     @Unique
-    private static ArmorTexture ticex$getArmorTexture(ArmorTexture texture, Material material, MaterialVariantId materialId, int color, ShaderProvider.Armor shaderProvider) {
+    private static ArmorTexture ticex$getArmorTexture(ArmorTexture texture, Material material, int color, ShaderProvider.Armor shaderProvider) {
         if (shaderProvider != null && TicEXConfig.USE_SHADER.get()) {
-            return new TintedShaderArmorTexture(material, color, shaderProvider, materialId);
+            return new TintedShaderArmorTexture(material, color, shaderProvider);
         }
         return texture;
     }

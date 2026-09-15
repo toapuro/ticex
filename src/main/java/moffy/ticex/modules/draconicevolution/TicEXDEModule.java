@@ -3,18 +3,18 @@ package moffy.ticex.modules.draconicevolution;
 import com.brandon3055.brandonscore.api.TechLevel;
 import moffy.addonapi.AddonModule;
 import moffy.ticex.caps.draconicevolution.DEItemCapabilityProvider;
+import moffy.ticex.client.CustomTinkerRenders;
+import moffy.ticex.client.lib.PartPredicate;
 import moffy.ticex.client.modules.draconicevolution.TicEXDEShader;
 import moffy.ticex.client.modules.draconicevolution.TicEXDEShaderProvider;
-import moffy.ticex.client.lib.PartPredicate;
-import moffy.ticex.client.CustomTinkerRenders;
 import moffy.ticex.item.cores.ItemReconstCore;
 import moffy.ticex.lib.TicEXMaterials;
 import moffy.ticex.modifier.ModifierDragonForce;
 import moffy.ticex.modifier.ModifierEvolved;
 import moffy.ticex.modifier.ModifierSoulRending;
-import moffy.ticex.registry.TicEXRegistry;
 import moffy.ticex.registry.TicEXItems;
 import moffy.ticex.registry.TicEXModifiers;
+import moffy.ticex.registry.TicEXRegistry;
 import net.minecraft.world.item.Item;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -90,7 +90,7 @@ public class TicEXDEModule implements AddonModule {
             MaterialId variantId = materials.get(i);
             TechLevel techLevel = TechLevel.VALUES[i];
 
-            CustomTinkerRenders.TOOL_SHADERS.addShader(variantId, new TicEXDEShaderProvider.Material(
+            CustomTinkerRenders.TOOL_SHADERS.addShader(variantId, new TicEXDEShaderProvider.Item(
                     shader.createMaterialsRenderType(techLevel),
                     techLevel
             ));

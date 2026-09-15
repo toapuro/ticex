@@ -1,9 +1,10 @@
 package moffy.ticex.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import moffy.ticex.client.providers.context.ItemRenderContext;
-import moffy.ticex.client.providers.ShaderProvider;
 import moffy.ticex.client.CustomTinkerRenders;
+import moffy.ticex.client.providers.ShaderProvider;
+import moffy.ticex.client.providers.context.ItemRenderContext;
+import moffy.ticex.client.providers.context.tool.QuadRenderContext;
 import moffy.ticex.client.render.ToolRenders;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.ItemRenderer;
@@ -18,7 +19,6 @@ import slimeknights.tconstruct.library.materials.definition.MaterialVariantId;
 import slimeknights.tconstruct.library.modifiers.ModifierId;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -40,11 +40,10 @@ public abstract class ItemRendererMixin {
             return;
         }
 
+        Map<MaterialVariantId, ShaderProvider.Item> materialShaderProviders = CustomTinkerRenders.collectShadersForMaterials(pItemStack);
+        Map<ModifierId, ShaderProvider.Item> modifierShaderProviders = CustomTinkerRenders.collectShadersForModifiers(pItemStack);
 
-        Map<MaterialVariantId, ShaderProvider.Tool> materialShaderProviderMap = CustomTinkerRenders.collectShadersForMaterials(pItemStack);
-        Map<ModifierId, ShaderProvider.Tool> modifierShaderProviderMap = CustomTinkerRenders.collectShadersForModifiers(pItemStack);
-
-        if (materialShaderProviderMap.isEmpty() && modifierShaderProviderMap.isEmpty()) {
+        if (materialShaderProviders.isEmpty() && modifierShaderProviders.isEmpty()) {
             return;
         }
 
@@ -57,35 +56,15 @@ public abstract class ItemRendererMixin {
                 pCombinedLight,
                 pCombinedOverlay
         );
+        ToolStack tool = ToolStack.from(pItemStack);
 
-        if (!materialShaderProviderMap.isEmpty()) {
-            materialShaderProviderMap.forEach((materialVariantId, shaderProvider) -> {
-                shaderProvider.prepareRenderItem(itemRenderContext);
-                shaderProvider.prepareRenderMaterial(materialVariantId);
-            });
-        }
+        materialShaderProviders.forEach((materialVariantId, shaderProvider) -> shaderProvider.prepareShader());
+        modifierShaderProviders.forEach((modifierId, shaderProvider) -> shaderProvider.prepareShader());
 
-        final ToolStack tool;
-        if (!modifierShaderProviderMap.isEmpty()) {
-            tool = ToolStack.from(pItemStack);
-            modifierShaderProviderMap.forEach((modifierId, shaderProvider) -> {
-                shaderProvider.prepareRenderItem(itemRenderContext);
-                shaderProvider.prepareRenderModifier(tool, modifierId);
-            });
-        } else {
-            tool = null;
-        }
-
-        List<ShaderProvider.Tool> seenList = new ArrayList<>();
-
-        CustomTinkerRenders.renderQuadsTasks(pItemStack, pPoseStack, pModel, pDisplayContext, pLeftHand, (renderType, quads) ->
-                ToolRenders.prepareRenderTasks(
-                        renderType,
-                        quads,
-                        itemRenderContext,
-                        tool,
-                        seenList
-                ));
+        CustomTinkerRenders.renderItemModel(pItemStack, tool, pPoseStack, pModel, itemRenderContext, pLeftHand, (renderType, quads) -> {
+            List<QuadRenderContext> quadContexts = ToolRenders.createQuadContexts(renderType, quads, itemRenderContext);
+            return ToolRenders.buildRenderSequences(quadContexts, tool);
+        });
 
         ci.cancel();
     }

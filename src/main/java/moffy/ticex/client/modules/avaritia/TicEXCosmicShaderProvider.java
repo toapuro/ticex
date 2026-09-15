@@ -1,23 +1,19 @@
 package moffy.ticex.client.modules.avaritia;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import moffy.ticex.client.providers.ShaderProvider;
 import moffy.ticex.client.providers.context.ItemRenderContext;
 import moffy.ticex.client.providers.context.armor.RenderArmorPartContext;
+import moffy.ticex.client.providers.context.tool.QuadRenderContext;
 import moffy.ticex.client.providers.context.tool.RenderGenericContext;
-import moffy.ticex.client.providers.context.tool.RenderQuadContext;
-import moffy.ticex.client.providers.renderer.IArmorPartContextRenderer;
+import moffy.ticex.client.providers.renderer.IArmorPartRenderer;
 import moffy.ticex.client.providers.renderer.IGenericRenderer;
-import moffy.ticex.client.providers.renderer.IQuadContextRenderer;
-import moffy.ticex.client.providers.ShaderProvider;
-import moffy.ticex.client.render.ToolRenders;
+import moffy.ticex.client.providers.renderer.IQuadRenderer;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraftforge.eventbus.api.IEventBus;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
-
-import java.util.Objects;
 
 public class TicEXCosmicShaderProvider {
     private static TicEXCosmicShader shader;
@@ -27,29 +23,23 @@ public class TicEXCosmicShaderProvider {
         eventBus.addListener(shader::registerShader);
     }
 
-    public static class Material extends ShaderProvider.Tool {
-        private VertexConsumer buffer;
-
+    public static class Item implements ShaderProvider.Item {
         @Override
-        public void renderOverlay(RenderQuadContext quadContext, IQuadContextRenderer renderer) {
-            VertexConsumer consumer = Objects.requireNonNullElseGet(buffer, quadContext::getConsumer);
-
-            renderer.render(quadContext.renderContext(), quadContext.quad(), consumer);
+        public void prepareShader() {
         }
 
         @Override
-        public void renderUnderlay(RenderQuadContext quadContext, IQuadContextRenderer consumer) {
+        public void render(QuadRenderContext quadContext, IQuadRenderer renderer) {
+            RenderType renderType = shader.getCosmicRenderType(ToolStack.from(quadContext.itemStack()).getPersistentData());
+            VertexConsumer buffer = quadContext.renderContext().getBuffer(renderType);
+
+            renderer.render(quadContext.renderContext(), quadContext.quad(), buffer);
         }
 
         @Override
-        public void prepareRenderItem(ItemRenderContext context) {
-            buffer = null;
-        }
-
-        @Override
-        public void startRenderBatch(ItemRenderContext context, ToolRenders.RenderPhase phase) {
+        public void startRenderBatch(ToolStack toolStack, ItemRenderContext context) {
             RenderType renderType = shader.getCosmicRenderType(ToolStack.from(context.itemStack()).getPersistentData());
-            buffer = context.bufferSource().getBuffer(renderType);
+            context.bufferSource().getBuffer(renderType);
 
             // setup uniform
             shader.setupUniform(InventoryMenu.BLOCK_ATLAS,
@@ -57,13 +47,17 @@ public class TicEXCosmicShaderProvider {
         }
 
         @Override
-        public void endRenderBatch(ItemRenderContext context, ToolRenders.RenderPhase phase) {
+        public void endRenderBatch(ToolStack toolStack, ItemRenderContext context) {
         }
     }
 
-    public static class Armor extends ShaderProvider.Armor {
+    public static class Armor implements ShaderProvider.Armor {
         @Override
-        public void renderOverlay(RenderArmorPartContext quadContext, IArmorPartContextRenderer renderer) {
+        public void prepareShader() {
+        }
+
+        @Override
+        public void render(RenderArmorPartContext quadContext, IArmorPartRenderer renderer) {
             VertexConsumer buffer = quadContext.material().buffer(
                     quadContext.renderContext().bufferSource(),
                     (texture) -> shader.getCosmicRenderTypeArmor(texture, quadContext.persistentData())
@@ -78,19 +72,16 @@ public class TicEXCosmicShaderProvider {
             );
         }
 
+    }
+
+    public static class Generic implements ShaderProvider.Generic {
+
         @Override
-        public void renderUnderlay(RenderArmorPartContext quadContext, IArmorPartContextRenderer bakedConsumer) {
+        public void prepareShader() {
         }
-    }
-
-    public static TicEXCosmicShader getShader() {
-        return shader;
-    }
-
-    public static class Generic extends ShaderProvider.Generic {
 
         @Override
-        public void renderOverlay(RenderGenericContext context, IGenericRenderer renderer) {
+        public void render(RenderGenericContext context, IGenericRenderer renderer) {
             VertexConsumer vertexConsumer = context.bufferGetter().get(shader.getCosmicRenderType(context.persistentData()));
 
             shader.setupUniform(context.atlasLocation(), context.onGui(), context.persistentData());
@@ -101,8 +92,5 @@ public class TicEXCosmicShaderProvider {
             );
         }
 
-        @Override
-        public void renderUnderlay(RenderGenericContext quadContext, IGenericRenderer renderer) {
-        }
     }
 }

@@ -5,7 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import moffy.ticex.client.providers.context.RenderContext;
 import net.minecraft.client.model.Model;
 
-public interface IArmorPartContextRenderer {
+public interface IArmorPartRenderer {
     default void render(RenderContext context, Model model, VertexConsumer vertexConsumer) {
         this.renderArmorPart(
                 model,

@@ -6,13 +6,13 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.world.item.ItemStack;
 
-public record RenderQuadContext(
+public record QuadRenderContext(
         ItemStack itemStack,
         RenderType renderType,
         RenderContext renderContext,
         BakedQuad quad
 ) {
-    public VertexConsumer getConsumer() {
+    public VertexConsumer getOriginalBuffer() {
         return renderContext.getBuffer(renderType);
     }
 }

@@ -2,25 +2,22 @@ package moffy.ticex.client.modules.draconicevolution;
 
 import com.brandon3055.brandonscore.api.TechLevel;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import moffy.ticex.client.providers.ShaderProvider;
 import moffy.ticex.client.providers.context.ItemRenderContext;
 import moffy.ticex.client.providers.context.RenderContext;
 import moffy.ticex.client.providers.context.armor.RenderArmorPartContext;
+import moffy.ticex.client.providers.context.tool.QuadRenderContext;
 import moffy.ticex.client.providers.context.tool.RenderGenericContext;
-import moffy.ticex.client.providers.context.tool.RenderQuadContext;
-import moffy.ticex.client.providers.renderer.IArmorPartContextRenderer;
+import moffy.ticex.client.providers.renderer.IArmorPartRenderer;
 import moffy.ticex.client.providers.renderer.IGenericRenderer;
-import moffy.ticex.client.providers.renderer.IQuadContextRenderer;
-import moffy.ticex.client.providers.ShaderProvider;
-import moffy.ticex.client.render.ToolRenders;
+import moffy.ticex.client.providers.renderer.IQuadRenderer;
 import moffy.ticex.lib.utils.TicEXDEUtils;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraftforge.eventbus.api.IEventBus;
 import org.jetbrains.annotations.NotNull;
-import slimeknights.tconstruct.library.materials.definition.MaterialVariantId;
-import slimeknights.tconstruct.library.modifiers.ModifierId;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
+import slimeknights.tconstruct.tools.data.ModifierIds;
 
 import javax.annotation.Nullable;
 
@@ -39,31 +36,30 @@ public class TicEXDEShaderProvider {
         return shader;
     }
 
-    public static class Material extends ShaderProvider.Tool {
+    public static class Item implements ShaderProvider.Item {
 
         private final RenderType renderType;
         @NotNull
         private final TechLevel techLevel;
-        @Nullable
-        private VertexConsumer vertexConsumer;
 
-        public Material(RenderType renderType, @NotNull TechLevel techLevel) {
+        public Item(RenderType renderType, @NotNull TechLevel techLevel) {
             this.renderType = renderType;
             this.techLevel = techLevel;
         }
 
         @Override
-        public void renderOverlay(RenderQuadContext quadContext, IQuadContextRenderer renderer) {
+        public void prepareShader() {
+        }
 
-            if (vertexConsumer == null) {
-                return;
-            }
+        @Override
+        public void render(QuadRenderContext context, IQuadRenderer renderer) {
+            VertexConsumer buffer = context.renderContext().getBuffer(renderType);
 
-            RenderContext renderContext = quadContext.renderContext();
+            RenderContext renderContext = context.renderContext();
             renderer.render(
                     renderContext,
-                    quadContext.quad(),
-                    vertexConsumer,
+                    context.quad(),
+                    buffer,
                     techLevel == TechLevel.CHAOTIC ? 0.9f : renderContext.red(),
                     renderContext.green(),
                     renderContext.blue(),
@@ -72,58 +68,42 @@ public class TicEXDEShaderProvider {
         }
 
         @Override
-        public void renderUnderlay(RenderQuadContext quadContext, IQuadContextRenderer renderer) {
-
-        }
-
-        @Override
-        public void prepareRenderItem(ItemRenderContext itemRenderContext) {
-        }
-
-        @Override
-        public void startRenderBatch(ItemRenderContext context, ToolRenders.RenderPhase phase) {
-            vertexConsumer = context.bufferSource().getBuffer(renderType);
+        public void startRenderBatch(ToolStack toolStack, ItemRenderContext context) {
+            context.bufferSource().getBuffer(renderType);
 
             // setup uniform
             shader.setupUniforms(techLevel, context.displayContext() == ItemDisplayContext.GUI ? 0.1f : 1.0f);
         }
 
         @Override
-        public void endRenderBatch(ItemRenderContext context, ToolRenders.RenderPhase phase) {
-            vertexConsumer = null;
-        }
-
-        @Override
-        public void preRenderMaterial(ItemRenderContext context, MaterialVariantId materialId) {
-            shader.setupUniforms(techLevel, context.displayContext() == ItemDisplayContext.GUI ? 0.1f : 1.0f);
+        public void endRenderBatch(ToolStack toolStack, ItemRenderContext context) {
         }
     }
 
-    public static class Modifier extends ShaderProvider.Tool {
-
+    public static class Modifier implements ShaderProvider.Item {
         private final RenderType renderType;
         @Nullable
         private TechLevel techLevel;
-        @Nullable
-        private VertexConsumer vertexConsumer;
 
         public Modifier() {
             renderType = shader.getModifierRenderType();
         }
 
         @Override
-        public void renderOverlay(RenderQuadContext quadContext, IQuadContextRenderer renderer) {
+        public void prepareShader() {
+            techLevel = null;
+        }
 
-            if (vertexConsumer == null) {
-                return;
-            }
+        @Override
+        public void render(QuadRenderContext quadContext, IQuadRenderer renderer) {
+            VertexConsumer buffer = quadContext.renderContext().getBuffer(renderType);
 
             RenderContext renderContext = quadContext.renderContext();
             if (techLevel != null) {
                 renderer.render(
                         renderContext,
                         quadContext.quad(),
-                        vertexConsumer,
+                        buffer,
                         techLevel == TechLevel.CHAOTIC ? 0.9f : renderContext.red(),
                         renderContext.green(),
                         renderContext.blue(),
@@ -133,28 +113,16 @@ public class TicEXDEShaderProvider {
                 renderer.render(
                         renderContext,
                         quadContext.quad(),
-                        vertexConsumer
+                        buffer
                 );
             }
         }
 
         @Override
-        public void renderUnderlay(RenderQuadContext quadContext, IQuadContextRenderer renderer) {
+        public void startRenderBatch(ToolStack toolStack, ItemRenderContext context) {
+            context.bufferSource().getBuffer(renderType);
 
-        }
-
-        @Override
-        public void prepareRenderItem(ItemRenderContext context) {
-            techLevel = null;
-        }
-
-        @Override
-        public void startRenderBatch(ItemRenderContext context, ToolRenders.RenderPhase phase) {
-            if (techLevel == null) {
-                return;
-            }
-
-            vertexConsumer = context.bufferSource().getBuffer(renderType);
+            techLevel = TicEXDEUtils.getTechLevel(toolStack, ModifierIds.reinforced);
 
             // setup uniform
             shader.setupUniforms(techLevel, context.displayContext() == ItemDisplayContext.GUI ? 0.1f : 1.0f);
@@ -165,18 +133,12 @@ public class TicEXDEShaderProvider {
         }
 
         @Override
-        public void endRenderBatch(ItemRenderContext context, ToolRenders.RenderPhase phase) {
-            vertexConsumer = null;
+        public void endRenderBatch(ToolStack toolStack, ItemRenderContext context) {
+            techLevel = null;
         }
-
-        @Override
-        public void preRenderModifier(ToolStack toolStack, ModifierId modifierId) {
-            techLevel = TicEXDEUtils.getTechLevel(toolStack, modifierId);
-        }
-
     }
 
-    public static class Armor extends ShaderProvider.Armor {
+    public static class Armor implements ShaderProvider.Armor {
 
         private final TechLevel techLevel;
 
@@ -185,7 +147,11 @@ public class TicEXDEShaderProvider {
         }
 
         @Override
-        public void renderOverlay(RenderArmorPartContext quadContext, IArmorPartContextRenderer renderer) {
+        public void prepareShader() {
+        }
+
+        @Override
+        public void render(RenderArmorPartContext quadContext, IArmorPartRenderer renderer) {
             VertexConsumer buffer = quadContext.material().buffer(
                     quadContext.renderContext().bufferSource(),
                     shader::createArmorRenderType
@@ -198,13 +164,9 @@ public class TicEXDEShaderProvider {
                     buffer
             );
         }
-
-        @Override
-        public void renderUnderlay(RenderArmorPartContext quadContext, IArmorPartContextRenderer renderer) {
-        }
     }
 
-    public static class Generic extends ShaderProvider.Generic {
+    public static class Generic implements ShaderProvider.Generic {
 
         private final RenderType renderType;
         private final TechLevel techLevel;
@@ -215,7 +177,12 @@ public class TicEXDEShaderProvider {
         }
 
         @Override
-        public void renderOverlay(RenderGenericContext context, IGenericRenderer renderer) {
+        public void prepareShader() {
+
+        }
+
+        @Override
+        public void render(RenderGenericContext context, IGenericRenderer renderer) {
             VertexConsumer buffer = context.bufferGetter().get(renderType);
 
             shader.setupUniforms(techLevel, context.onGui() ? 0.1f : 1.0f);
@@ -225,9 +192,5 @@ public class TicEXDEShaderProvider {
             );
         }
 
-        @Override
-        public void renderUnderlay(RenderGenericContext context, IGenericRenderer renderer) {
-
-        }
     }
 }

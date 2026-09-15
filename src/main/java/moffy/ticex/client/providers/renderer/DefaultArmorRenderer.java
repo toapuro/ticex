@@ -5,8 +5,8 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.Model;
 import slimeknights.tconstruct.library.client.armor.AbstractArmorModel;
 
-public class ArmorContextRenderer implements IArmorPartContextRenderer {
-    public static final ArmorContextRenderer RENDERER = new ArmorContextRenderer();
+public class DefaultArmorRenderer implements IArmorPartRenderer {
+    public static final DefaultArmorRenderer RENDERER = new DefaultArmorRenderer();
 
     @Override
     public void renderArmorPart(Model model, VertexConsumer consumer, float red, float green, float blue, float alpha, PoseStack poseStack, int combinedLight, int combinedOverlay) {

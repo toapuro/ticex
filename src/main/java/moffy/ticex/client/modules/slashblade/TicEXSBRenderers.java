@@ -6,13 +6,13 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import mods.flammpfeil.slashblade.client.renderer.model.obj.WavefrontObject;
 import moffy.ticex.TicEX;
 import moffy.ticex.TicEXConfig;
+import moffy.ticex.client.CustomTinkerRenders;
 import moffy.ticex.client.modules.custom.DecoratedRenderType;
+import moffy.ticex.client.providers.ShaderProvider;
 import moffy.ticex.client.providers.context.ItemRenderContext;
 import moffy.ticex.client.providers.context.RenderContext;
 import moffy.ticex.client.providers.context.tool.RenderGenericContext;
 import moffy.ticex.client.providers.renderer.IGenericRenderer;
-import moffy.ticex.client.providers.ShaderProvider;
-import moffy.ticex.client.CustomTinkerRenders;
 import moffy.ticex.lib.context.ContextFrame;
 import moffy.ticex.lib.context.ContextFrameScope;
 import moffy.ticex.lib.context.TicEXContexts;
@@ -119,7 +119,7 @@ public class TicEXSBRenderers {
                 TicEX.getResource("obj_tool/slashblade_tool/" + partType.getName())
         );
 
-        shaderProvider.prepareRenderMaterial(material);
+        shaderProvider.prepareShader();
         RenderContext renderContext = new RenderContext(
                 bufferSource,
                 1.0f, 1.0f, 1.0f, 1.0f,
@@ -136,7 +136,7 @@ public class TicEXSBRenderers {
                 itemRenderContext.displayContext() == ItemDisplayContext.GUI
         );
 
-        shaderProvider.renderOverlay(genericContext, new IGenericRenderer() {
+        shaderProvider.render(genericContext, new IGenericRenderer() {
             @Override
             public void render(VertexConsumer vertexConsumer, float red, float green, float blue, float alpha, PoseStack poseStack, int combinedLight, int combinedOverlay) {
                 try(ContextFrameScope scope = new ContextFrameScope()) {

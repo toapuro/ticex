@@ -3,9 +3,9 @@ package moffy.ticex.mixin;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Local;
-import moffy.ticex.client.providers.ShaderProvider;
-import moffy.ticex.client.shaders.ShaderToolQuad;
 import moffy.ticex.client.CustomTinkerRenders;
+import moffy.ticex.client.providers.ShaderProvider;
+import moffy.ticex.client.shaders.ShaderBakedQuad;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.resources.ResourceLocation;
@@ -39,18 +39,18 @@ public class ToolModelMixin {
     @ModifyExpressionValue(method = "bakeInternal", at = @At(
             value = "INVOKE", target = "Lslimeknights/mantle/client/model/util/MantleItemLayerModel;getQuadsForSprite(IILnet/minecraft/client/renderer/texture/TextureAtlasSprite;Lcom/mojang/math/Transformation;ILslimeknights/mantle/util/ItemLayerPixels;)Ljava/util/List;",
             ordinal = 0))
-    private static List<BakedQuad> wrapMaterialSmallQuads(List<BakedQuad> smallQuads, @Local(argsOnly = true) @Nullable IToolStackView tool, @Local MaterialVariantId material) {
-        ShaderProvider.Tool shaderProvider = CustomTinkerRenders.TOOL_SHADERS.getShaderProvider(material);
+    private static List<BakedQuad> wrapMaterialSmallQuads(List<BakedQuad> smallQuads, @Local(name = "material") MaterialVariantId material) {
+        ShaderProvider.Item shaderProvider = CustomTinkerRenders.TOOL_SHADERS.getShaderProvider(material);
         return smallQuads.stream()
-                .map(bakedQuad -> (BakedQuad) new ShaderToolQuad.Material(bakedQuad, shaderProvider, material))
+                .map(bakedQuad -> (BakedQuad) new ShaderBakedQuad(bakedQuad, shaderProvider))
                 .toList();
     }
 
     @ModifyExpressionValue(method = "bakeInternal", at = @At(value = "INVOKE", target = "Lslimeknights/tconstruct/library/client/model/tools/MaterialModel;getQuadsForMaterial(Ljava/util/function/Function;Lnet/minecraft/client/resources/model/Material;Lslimeknights/tconstruct/library/materials/definition/MaterialVariantId;ILcom/mojang/math/Transformation;Lslimeknights/mantle/util/ItemLayerPixels;)Ljava/util/List;"))
-    private static List<BakedQuad> wrapMaterialLargeQuads(List<BakedQuad> largeQuads, @Local(argsOnly = true) @Nullable IToolStackView tool, @Local MaterialVariantId material) {
-        ShaderProvider.Tool shaderProvider = CustomTinkerRenders.TOOL_SHADERS.getShaderProvider(material);
+    private static List<BakedQuad> wrapMaterialLargeQuads(List<BakedQuad> largeQuads, @Local(name = "material") MaterialVariantId material) {
+        ShaderProvider.Item shaderProvider = CustomTinkerRenders.TOOL_SHADERS.getShaderProvider(material);
         return largeQuads.stream()
-                .map(bakedQuad -> (BakedQuad) new ShaderToolQuad.Material(bakedQuad, shaderProvider, material))
+                .map(bakedQuad -> (BakedQuad) new ShaderBakedQuad(bakedQuad, shaderProvider))
                 .toList();
     }
 

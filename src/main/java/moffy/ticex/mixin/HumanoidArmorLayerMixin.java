@@ -5,11 +5,11 @@ import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.mojang.blaze3d.vertex.PoseStack;
 import moffy.ticex.TicEXConfig;
-import moffy.ticex.client.providers.renderer.ArmorContextRenderer;
+import moffy.ticex.client.CustomTinkerRenders;
+import moffy.ticex.client.providers.ShaderProvider;
 import moffy.ticex.client.providers.context.RenderContext;
 import moffy.ticex.client.providers.context.armor.RenderArmorPartContext;
-import moffy.ticex.client.providers.ShaderProvider;
-import moffy.ticex.client.CustomTinkerRenders;
+import moffy.ticex.client.providers.renderer.DefaultArmorRenderer;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -94,13 +94,13 @@ public class HumanoidArmorLayerMixin {
                         1.0f, 1.0f, 1.0f, 1.0f,
                         poseStack, pPackedLight, OverlayTexture.NO_OVERLAY
                 );
-                shaderProvider.renderOverlay(new RenderArmorPartContext(
+                shaderProvider.render(new RenderArmorPartContext(
                         renderContext,
                         model,
                         textureMaterial,
                         ToolStack.from(stackContext.get()).getPersistentData(),
                         false
-                ), ArmorContextRenderer.RENDERER);
+                ), DefaultArmorRenderer.RENDERER);
             }
         }
     }

@@ -3,8 +3,8 @@ package moffy.ticex.client.shaders;
 import moffy.ticex.client.lib.PartPredicate;
 import moffy.ticex.client.providers.ShaderProvider;
 import moffy.ticex.client.providers.context.armor.RenderArmorPartContext;
+import moffy.ticex.client.providers.context.tool.QuadRenderContext;
 import moffy.ticex.client.providers.context.tool.RenderGenericContext;
-import moffy.ticex.client.providers.context.tool.RenderQuadContext;
 import slimeknights.tconstruct.library.materials.definition.MaterialVariant;
 import slimeknights.tconstruct.library.materials.definition.MaterialVariantId;
 import slimeknights.tconstruct.library.modifiers.ModifierEntry;
@@ -82,17 +82,17 @@ public abstract class TinkerShaderMap<WRAPPER, PROVIDER extends ShaderProvider<W
         addShader(new PartPredicate.Modifier(modifierId), provider);
     }
 
-    public static class Tool extends TinkerShaderMap<RenderQuadContext, ShaderProvider.Tool> {
+    public static class Tool extends TinkerShaderMap<QuadRenderContext, ShaderProvider.Item> {
         public boolean isToolTarget(IToolStackView tool) {
             for (MaterialVariant variant : tool.getMaterials().getList()) {
-                ShaderProvider.Tool shaderProvider = getShaderProvider(variant.getId());
+                ShaderProvider.Item shaderProvider = getShaderProvider(variant.getId());
                 if (shaderProvider != null) {
                     return true;
                 }
             }
 
             for (ModifierEntry modifierEntry : tool.getModifierList()) {
-                ShaderProvider.Tool shaderProvider = getShaderProvider(modifierEntry.getId());
+                ShaderProvider.Item shaderProvider = getShaderProvider(modifierEntry.getId());
                 if (shaderProvider != null) {
                     return true;
                 }

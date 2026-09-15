@@ -5,9 +5,9 @@ import com.google.common.cache.CacheBuilder;
 import com.google.gson.JsonDeserializationContext;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import moffy.ticex.client.providers.ShaderProvider;
-import moffy.ticex.client.shaders.ShaderToolQuad;
 import moffy.ticex.client.CustomTinkerRenders;
+import moffy.ticex.client.providers.ShaderProvider;
+import moffy.ticex.client.shaders.ShaderBakedQuad;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.ItemOverrides;
@@ -103,10 +103,10 @@ public class MaterialOverrideModel extends AbstractObjOverrideModel<MaterialOver
         ToolStack tool = ToolStack.from(itemStack);
 
         return bakeModifiedObjModel(this.objModel, owner, Material::sprite, modelState, overrides,
-                (bakedQuad, group, object) -> modifyQuad(tool, bakedQuad, group, object));
+                (bakedQuad, group, object) -> modifyQuad(tool, bakedQuad, object));
     }
 
-    public BakedQuad modifyQuad(ToolStack tool, BakedQuad bakedQuad, ObjModel.ModelGroup group, ObjModel.ModelObject partObject) {
+    public BakedQuad modifyQuad(ToolStack tool, BakedQuad bakedQuad, ObjModel.ModelObject partObject) {
         int size = tool.getMaterials().size();
         for (MaterialOverrideEntry prefixEntry : prefixEntries) {
             if (partObject.name.startsWith(prefixEntry.prefix) || partObject.name.equals(prefixEntry.name)) {
@@ -122,9 +122,9 @@ public class MaterialOverrideModel extends AbstractObjOverrideModel<MaterialOver
     }
 
     public BakedQuad wrapMaterialQuad(BakedQuad bakedQuad, MaterialVariantId materialId) {
-        ShaderProvider.Tool shaderProvider = CustomTinkerRenders.TOOL_SHADERS.getShaderProvider(materialId);
+        ShaderProvider.Item shaderProvider = CustomTinkerRenders.TOOL_SHADERS.getShaderProvider(materialId);
         if (shaderProvider != null) {
-            return new ShaderToolQuad.Material(bakedQuad, shaderProvider, materialId);
+            return new ShaderBakedQuad(bakedQuad, shaderProvider);
         }
 
         Optional<MaterialRenderInfo> renderInfoOpt = MaterialRenderInfoLoader.INSTANCE.getRenderInfo(materialId);
